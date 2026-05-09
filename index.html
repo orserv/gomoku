@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>五子棋 Gomoku</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+      font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+      color: #eee;
+      overflow: hidden;
+    }
+
+    /* 背景装饰粒子 */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle at 20% 50%, rgba(120, 80, 200, 0.15) 0%, transparent 50%),
+                  radial-gradient(circle at 80% 20%, rgba(60, 120, 200, 0.1) 0%, transparent 50%),
+                  radial-gradient(circle at 50% 80%, rgba(200, 80, 120, 0.1) 0%, transparent 50%);
+      animation: bgFloat 20s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+
+    @keyframes bgFloat {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      100% { transform: translate(-2%, -2%) rotate(3deg); }
+    }
+
+    .game-container {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    h1 {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: 8px;
+      background: linear-gradient(135deg, #e0c3fc, #8ec5fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: none;
+    }
+
+    /* 信息面板：玻璃拟态风格 */
+    .info-panel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 32px;
+      padding: 12px 28px;
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      min-width: 360px;
+    }
+
+    .score-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+    }
+
+    .score-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .score-dot.black {
+      background: radial-gradient(circle at 35% 35%, #555, #111);
+    }
+
+    .score-dot.white {
+      background: radial-gradient(circle at 35% 35%, #fff, #bbb);
+    }
+
+    .score-value {
+      font-weight: 700;
+      font-size: 20px;
+      min-width: 24px;
+      text-align: center;
+    }
+
+    #info {
+      font-size: 16px;
+      font-weight: 700;
+      min-width: 100px;
+      text-align: center;
+      padding: 4px 16px;
+      border-radius: 8px;
+      transition: all 0.3s;
+    }
+
+    #info.black-turn {
+      background: rgba(30, 30, 30, 0.4);
+      color: #ddd;
+    }
+
+    #info.white-turn {
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+    }
+
+    #info.winner {
+      background: linear-gradient(135deg, #f093fb, #f5576c);
+      color: #fff;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    /* 棋盘容器 */
+    #board-wrapper {
+      position: relative;
+      padding: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    canvas {
+      display: block;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: box-shadow 0.3s;
+    }
+
+    canvas:hover {
+      box-shadow: 0 8px 32px rgba(120, 80, 200, 0.3);
+    }
+
+    /* 按钮组 */
+    .btn-group {
+      display: flex;
+      gap: 12px;
+    }
+
+    .game-btn {
+      padding: 10px 28px;
+      font-size: 15px;
+      font-family: inherit;
+      font-weight: 700;
+      color: #eee;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.25s;
+      backdrop-filter: blur(8px);
+    }
+
+    .game-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.3);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    }
+
+    .game-btn:active {
+      transform: translateY(0);
+    }
+
+    /* 落子动画 */
+    @keyframes stoneDrop {
+      0% { transform: scale(0.3); opacity: 0; }
+      60% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <h1>五 子 棋</h1>
+    <div class="info-panel">
+      <div class="score-item">
+        <div class="score-dot black"></div>
+        <span>黑棋</span>
+        <span class="score-value" id="score-black">0</span>
+      </div>
+      <div id="info" class="black-turn">黑棋回合</div>
+      <div class="score-item">
+        <span class="score-value" id="score-white">0</span>
+        <span>白棋</span>
+        <div class="score-dot white"></div>
+      </div>
+    </div>
+    <div id="board-wrapper">
+      <canvas id="board"></canvas>
+    </div>
+    <div class="btn-group">
+      <button class="game-btn" id="reset-btn">重新开始</button>
+      <button class="game-btn" id="undo-btn">悔棋</button>
+    </div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
